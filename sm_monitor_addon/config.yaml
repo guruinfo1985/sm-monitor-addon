@@ -1,5 +1,5 @@
 name: "S.M. Tecnologia Monitor"
-version: "1.0.0"
+version: "1.1.0"
 slug: "sm_monitor"
 description: "Monitora DVRs e Câmeras IP na rede interna da loja (mesmo em CGNAT) sem precisar abrir portas."
 url: "https://github.com/guruinfo1985/sm-monitor-addon"
