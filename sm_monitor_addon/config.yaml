@@ -1,0 +1,23 @@
+name: "S.M. Tecnologia Monitor"
+version: "1.0.0"
+slug: "sm_monitor"
+description: "Monitora DVRs e Câmeras IP na rede interna da loja (mesmo em CGNAT) sem precisar abrir portas."
+url: "https://github.com/guruinfo1985/sm-monitor-addon"
+arch:
+  - aarch64
+  - amd64
+  - armhf
+  - armv7
+  - i386
+init: false
+host_network: true
+startup: application
+boot: auto
+options:
+  server_url: "https://SEU_DOMINIO_OU_IP"
+  agent_token: ""
+  interval_seconds: 60
+schema:
+  server_url: str
+  agent_token: str
+  interval_seconds: int(15,3600)
