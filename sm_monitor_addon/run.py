@@ -4,8 +4,10 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import ssl
+import subprocess
 import threading
 import time
 import urllib.error
@@ -83,6 +85,37 @@ def _fetch_local_snapshot(target, user, pw, timeout=5.0):
             return ctype, resp2.read(2 * 1024 * 1024)
 
 
+def _fetch_rtsp_snapshot(ip, user, pw, channel=1):
+    if not shutil.which("ffmpeg"):
+        return b""
+    clean_ip = str(ip or "").strip().replace("http://", "").replace("https://", "").split("/")[0].split(":")[0]
+    if not clean_ip:
+        return b""
+    auth = ""
+    if user:
+        u_q = urllib.parse.quote(user, safe="")
+        p_q = urllib.parse.quote(pw or "", safe="")
+        auth = f"{u_q}:{p_q}@"
+    rtsp_urls = [
+        f"rtsp://{auth}{clean_ip}:554/cam/realmonitor?channel={channel}&subtype=1",
+        f"rtsp://{auth}{clean_ip}:554/cam/realmonitor?channel={channel}&subtype=0",
+        f"rtsp://{auth}{clean_ip}:554/Streaming/Channels/{channel}02",
+    ]
+    for rurl in rtsp_urls:
+        try:
+            proc = subprocess.run(
+                ["ffmpeg", "-y", "-rtsp_transport", "tcp", "-i", rurl, "-frames:v", "1", "-q:v", "4", "-f", "image2", "pipe:1"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=7,
+            )
+            if proc.returncode == 0 and proc.stdout and len(proc.stdout) > 500:
+                return proc.stdout
+        except Exception:
+            continue
+    return b""
+
+
 def process_snap_job(job, base_url, token):
     job_id = job.get("job_id")
     url = (job.get("snapshot_url") or "").strip()
@@ -125,6 +158,12 @@ def process_snap_job(job, base_url, token):
         if payload.get("image_data"):
             break
 
+    if not payload.get("image_data") and ip:
+        rtsp_raw = _fetch_rtsp_snapshot(ip, user, pw, ch)
+        if rtsp_raw:
+            b64 = base64.b64encode(rtsp_raw).decode("ascii")
+            payload = {"job_id": job_id, "image_data": f"data:image/jpeg;base64,{b64}", "url": f"rtsp://{ip}:554/ch{ch}"}
+
     try:
         req = urllib.request.Request(
             f"{base_url}/api/agent/snapshot-result",
@@ -156,7 +195,7 @@ def snapshot_poll_loop():
 
 
 def main():
-    print("Iniciando S.M. Tecnologia Monitor Add-on v1.1.0...", flush=True)
+    print("Iniciando S.M. Tecnologia Monitor Add-on v1.2.0...", flush=True)
     threading.Thread(target=snapshot_poll_loop, daemon=True).start()
     while True:
         opts = load_options()
